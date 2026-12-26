@@ -3,6 +3,11 @@ import BaseLayout from "../components/BaseLayout.astro";
 import PageHeader from "../components/PageHeader.astro";
 import PubList from "../components/PubList.astro";
 import { getPublications, getAreaCounts, AREA_LABELS, FILTER_GROUPS } from "../lib/content";
+import snapshot from "../content/publications/snapshot.json";
+
+const snapshotDate = new Intl.DateTimeFormat("en-US", {
+  dateStyle: "long", timeZone: "UTC",
+}).format(new Date(snapshot.retrieved));
 
 const pubs = await getPublications();
 const areaCounts = await getAreaCounts();
@@ -73,8 +78,8 @@ const filters = [
         <input
           type="search"
           id="pub-search"
-          aria-label="Search publications by title or author"
-          placeholder="Search title or author…"
+          aria-label="Search publications by title, author, journal, year or DOI"
+          placeholder="Title, author, journal, year or DOI…"
           class="min-w-56 flex-1 rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-primary-500 focus:outline-none"
         />
         <div class="flex items-center gap-2 text-sm text-slate-600">
@@ -92,7 +97,7 @@ const filters = [
 
     {hasCitations && (
       <p class="mt-8 text-sm text-slate-500">
-        Citation counts, where shown, are a Google Scholar snapshot from December 25, 2026.
+        Citation counts, where shown, are a Google Scholar snapshot from <time datetime={snapshot.retrieved}>{snapshotDate}</time>.
       </p>
     )}
 
@@ -160,7 +165,9 @@ const filters = [
       for (const li of items) {
         const okFilter = filter === "all" || li.dataset[FLAG[filter]] === "true";
         const okArea = area === "all" || (li.dataset.areas ?? "").split(" ").includes(area);
-        const okSearch = !q || (li.dataset.search ?? "").includes(q);
+        const okSearch = /^\d{4}$/.test(q)
+          ? li.dataset.year === q
+          : (li.dataset.search ?? "").includes(q);
         const show = okFilter && okArea && okSearch;
         li.hidden = !show;
         if (show) n++;

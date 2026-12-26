@@ -11,7 +11,7 @@ const { enabled, headings, parentHref } = Astro.props;
 const sections = headings.filter(({ depth }) => depth === 2 || depth === 3);
 ---
 
-{enabled ? <div class="note-layout" data-note-navigation>
+{enabled ? <div lang="zh-CN" class="note-layout" data-note-navigation>
   {sections.length > 1 && ["mobile", "desktop"].map((mode) => {
     const mobile = mode === "mobile";
     const Tag = mobile ? "details" : "aside";

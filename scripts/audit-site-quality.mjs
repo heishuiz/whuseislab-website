@@ -9,12 +9,15 @@ const online = process.argv.includes("--online");
 const output = process.argv[process.argv.indexOf("--output") + 1];
 if (!process.argv.includes("--output") || !output) throw new Error("Use --output <JSON path> [--online]");
 const base = "https://whuseislab.com";
+const imageSizes = JSON.parse(readFileSync(join(root, "src/data/resource-image-sizes.json"), "utf8"));
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
   entry.isDirectory() ? walk(join(dir, entry.name)) : entry.name.endsWith(".html") ? [join(dir, entry.name)] : []);
 const routeFor = (file) => "/" + relative(dist, file).replaceAll("\\", "/").replace(/index\.html$/, "");
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 const docs = new Map(walk(dist).map((file) => [routeFor(file), { file, $: load(readFileSync(file, "utf8")) }]));
-const primary = ["website-guide", "recommended-reading", "useful-websites", "software-tools", "paper-conference-notes", "journals"];
+const resourceIndex = docs.get("/resources/").$;
+const primary = new Set(resourceIndex("main a[href^='/resources/']").toArray()
+  .map((node) => resourceIndex(node).attr("href")));
 const failures = [];
 const observations = [];
 const pages = [];
@@ -50,22 +53,28 @@ for (const [route, { file, $ }] of docs) {
     seen.add(id);
   });
   check(duplicates.size === 0, "duplicate IDs: " + [...duplicates].join(", "));
-  const navExpected = route === "/" ? "/" : "/" + route.split("/")[1];
+  const navExpected = route === "/" ? "/" : "/" + route.split("/")[1] + "/";
   const active = $('nav[aria-label="Primary"] a[aria-current="page"]');
   check(route === "/404.html" ? active.length === 0 : active.length === 1 && active.attr("href") === navExpected, "incorrect active navigation");
   const back = $("main header a").first();
   if (/^\/resources\/[^/]+\//.test(route)) {
-    const slug = route.split("/")[2];
-    const expected = primary.includes(slug) ? "/resources/" : slug === "server-guide" ? "/resources/software-tools/" : "/resources/paper-conference-notes/";
-    check(back.attr("href") === expected, "incorrect resource return parent");
-    if (!primary.includes(slug)) check(Boolean(docs.get(expected)?.$.root().find(`article a[href="${route}"]`).length), "parent has no detail link");
+    const parent = back.attr("href");
+    check($("article[lang='zh-CN']").length === 1, "missing Chinese article language");
+    if (primary.has(route)) {
+      check(parent === "/resources/", "incorrect resource return parent");
+    } else {
+      check(primary.has(parent), "missing or invalid resource section");
+      const index = docs.get(parent)?.$;
+      check(index && index(`article a[href="${route}"]`).length > 0, "resource not linked from section");
+    }
   }
-  if (/^\/people\/[^/]+\//.test(route)) check(back.attr("href") === "/people", "incorrect member return parent");
+  if (/^\/people\/[^/]+\//.test(route)) check(back.attr("href") === "/people/", "incorrect member return parent");
   $("a[href]").each((_, element) => {
     const a = $(element), href = a.attr("href");
     const url = new URL(href, base + route);
     if (url.origin === base) {
       const path = decodeURIComponent(url.pathname);
+      if (!/\.[^/]+$/.test(path)) check(path.endsWith("/"), "page link needs trailing slash: " + href);
       const target = /\.[^/]+$/.test(path) ? join(dist, path) : join(dist, path, "index.html");
       check(existsSync(target), "missing internal target: " + href);
       if (url.hash) {
@@ -82,7 +91,12 @@ for (const [route, { file, $ }] of docs) {
   $("img").each((_, element) => {
     const img = $(element), src = img.attr("src");
     check(img.attr("alt") !== undefined, "image missing alt: " + src);
-    if (src && new URL(src, base).origin === "https://files.whuseislab.com") images.set(src, { url: src, pages: [...(images.get(src)?.pages ?? []), route] });
+    if (src && new URL(src, base).origin === "https://files.whuseislab.com") {
+      const size = imageSizes[src];
+      if (size) check(Number(img.attr("width")) === size[0] && Number(img.attr("height")) === size[1], "incorrect image dimensions: " + src);
+      check(img.attr("loading") === "lazy", "missing lazy loading: " + src);
+      images.set(src, { url: src, pages: [...(images.get(src)?.pages ?? []), route] });
+    }
   });
   $("input:not([type=hidden])").each((_, element) => {
     const input = $(element);
@@ -102,6 +116,8 @@ for (const [route, { file, $ }] of docs) {
 }
 const pubPage = docs.get("/publications/").$;
 const pubs = pubPage("[data-pub]").toArray().map((node) => ({ title: pubPage(node).find("p a").first().text(), doi: pubPage(node).find('a[href^="https://doi.org/"]').first().attr("href"), year: pubPage(node).attr("data-year") }));
+const doiLinks = pubs.map((p) => p.doi?.toLowerCase()).filter(Boolean);
+if (new Set(doiLinks).size !== doiLinks.length) failures.push({ route: "/publications/", issue: "duplicate DOI" });
 const teacher = docs.get("/people/jiangtao-li/").$("[data-pub]").length;
 const production = [];
 if (online) {

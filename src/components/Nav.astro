@@ -1,11 +1,11 @@
 ---
 import { site } from "../data/site";
 
-const pathname = Astro.url.pathname;
+const pathname = Astro.url.pathname.replace(/\/?$/, "/");
 const isActive = (href: string) =>
   href === "/"
     ? pathname === "/"
-    : pathname === href || pathname.startsWith(href + "/");
+    : pathname.startsWith(href);
 
 const linkClass = (href: string, mobile = false) => {
   const active = isActive(href);

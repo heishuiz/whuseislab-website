@@ -7,35 +7,53 @@ import NoteNavigation from "../../components/NoteNavigation.astro";
 
 export async function getStaticPaths() {
   const resources = await getCollection("resources");
-  return resources.map((resource) => ({
-    params: { slug: resource.id },
-    props: {
-      resource,
-      parent: resource.data.order === 0
-        ? resources.find((candidate) => candidate.data.order > 0 && candidate.data.section === resource.data.section)
-        : undefined,
-    },
-  }));
+  const sections = new Map<string, (typeof resources)[number]>();
+  for (const item of resources.filter((r) => r.data.order > 0)) {
+    if (sections.has(item.data.section)) throw new Error(`Duplicate resource index: ${item.data.section}`);
+    sections.set(item.data.section, item);
+  }
+  return resources.map((resource) => {
+    const { section, order } = resource.data;
+    const parent = order === 0 ? sections.get(section) : undefined;
+    if (order === 0 && !parent) throw new Error(`Missing resource index for ${resource.id}`);
+    // Keep curated Markdown links in place. List new child pages until an editor links them.
+    const additions = order === 0 ? [] : resources.filter((child) =>
+      child.data.order === 0 && child.data.section === section &&
+      !resource.body?.includes(`/resources/${child.id}/`)
+    ).sort((a, b) => a.id.localeCompare(b.id));
+    return { params: { slug: resource.id }, props: { resource, parent, additions } };
+  });
 }
 
-const { resource, parent } = Astro.props;
+const { resource, parent, additions } = Astro.props;
+const titleLang = /[\u4e00-\u9fff]/u.test(resource.data.title) ? "zh-CN" : "en";
 const { Content, headings } = await render(resource);
 const isNote = resource.data.section === "notes" && resource.data.order === 0;
 ---
 
 <BaseLayout title={resource.data.title} description={resource.data.description}>
-  <PageHeader eyebrow="Resources" title={resource.data.title} lead={resource.data.order > 0 ? undefined : resource.data.description} anchorId={isNote ? "note-top" : undefined} compact>
+  <PageHeader eyebrow="Resources" titleLang={titleLang} leadLang="zh-CN" title={resource.data.title} lead={resource.data.order > 0 ? undefined : resource.data.description} anchorId={isNote ? "note-top" : undefined} compact>
     <a slot="before-eyebrow" href={parent ? `/resources/${parent.id}/` : "/resources/"} class="mb-5 inline-block text-sm text-primary-700 hover:underline">← {parent ? parent.data.title : "All resources"}</a>
   </PageHeader>
   <div class="container-page pt-3.5 pb-12">
-    <NoteNavigation enabled={isNote} headings={headings} parentHref={`/resources/${parent?.id ?? "paper-conference-notes"}/`}>
-    <article class:list={[
+    <NoteNavigation enabled={isNote} headings={headings} parentHref={parent ? `/resources/${parent.id}/` : "/resources/"}>
+    <article lang="zh-CN" class:list={[
       "resource-body prose-content max-w-4xl text-base leading-relaxed text-slate-700",
       ["useful-websites", "software-tools", "paper-conference-notes", "journals"].includes(resource.id) && "website-directory",
       resource.id === "software-tools" && "software-directory",
       resource.data.section === "notes" && resource.id !== "paper-conference-notes" && "note-content",
     ]}>
       <Content />
+      {additions.length > 0 && (
+        <section>
+          <h2>更多资料</h2>
+          <ul>
+            {additions.map((child) => (
+              <li><a href={`/resources/${child.id}/`}>{child.data.title}</a></li>
+            ))}
+          </ul>
+        </section>
+      )}
     </article>
     {resource.data.downloads.length > 0 && (
       <section class="mt-10 max-w-4xl" aria-label="Download files">
@@ -48,6 +66,7 @@ const isNote = resource.data.section === "notes" && resource.data.order === 0;
 </BaseLayout>
 
 <style>
+  .resource-body :global(img:not([width])) { aspect-ratio: auto 16 / 9; }
   .resource-body :global(h2) { margin: 2rem 0 1rem; font-size: 1.65rem; }
   .resource-body :global(h3) { margin: 1.75rem 0 0.75rem; font-size: 1.35rem; }
   .resource-body :global(h4), .resource-body :global(h5) { margin: 1.5rem 0 0.5rem; font-size: 1.1rem; }

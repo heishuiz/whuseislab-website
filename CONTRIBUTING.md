@@ -18,6 +18,22 @@
 
 已有独立仓库的项目可以直接在[软件与工具](src/content/resources/software-tools.md)中添加项目链接和简短介绍。
 
+## 添加教程
+
+在 [学习资源目录](src/content/resources) 新建一个英文短文件名的 Markdown 文件，例如 `my-tool.md`。用下面的内容开头，正文可以直接用中文。
+
+```md
+---
+title: 我的工具
+description: 用一行话介绍工具的用途
+section: software
+---
+
+这里写使用方法。
+```
+
+`software` 归入软件与工具，`notes` 归入论文与会议笔记。不用填 `order`，网站会自动在对应栏目列出新文章。也可以在栏目正文中用 `[我的工具](/resources/my-tool/)` 指定链接位置。
+
 ## 提交修改
 
 1. 点击 **Fork** 创建个人副本。已有副本先同步原仓库的 `main`，再新建分支。

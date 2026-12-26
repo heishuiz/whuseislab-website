@@ -1,10 +1,14 @@
 // @ts-check
+import { readFileSync } from "node:fs";
 import { defineConfig } from 'astro/config';
 
 import tailwindcss from '@tailwindcss/vite';
 import sitemap from '@astrojs/sitemap';
 import { unified } from '@astrojs/markdown-remark';
 import { protectPhotos } from './scripts/protect-photos.mjs';
+
+// Keep image dimensions local so builds never have to fetch remote lecture slides.
+const sizes = JSON.parse(readFileSync(new URL("./src/data/resource-image-sizes.json", import.meta.url), "utf8"));
 
 function resourceImages() {
   /** @param {import('hast').Root} tree @param {import('vfile').VFile} file */
@@ -15,6 +19,8 @@ function resourceImages() {
       if (node.type === 'element' && node.tagName === 'img') {
         node.properties.loading = 'lazy';
         node.properties.decoding = 'async';
+        const size = sizes[String(node.properties.src)];
+        if (size) [node.properties.width, node.properties.height] = size;
       }
       if ('children' in node) node.children.forEach(walk);
     };

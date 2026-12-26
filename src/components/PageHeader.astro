@@ -3,10 +3,12 @@ interface Props {
   eyebrow?: string;
   title: string;
   lead?: string;
+  titleLang?: string;
+  leadLang?: string;
   compact?: boolean;
   anchorId?: string;
 }
-const { eyebrow, title, lead, compact = false, anchorId } = Astro.props;
+const { eyebrow, title, lead, titleLang, leadLang, compact = false, anchorId } = Astro.props;
 ---
 
 <header class="bg-gradient-to-b from-primary-50 to-white">
@@ -22,8 +24,8 @@ const { eyebrow, title, lead, compact = false, anchorId } = Astro.props;
     <div
       class:list={["h-0.5 w-12 rounded-full bg-accent-500", eyebrow ? "mt-4" : ""]}
     />
-    <h1 id={anchorId} tabindex={anchorId ? -1 : undefined} class="mt-4 text-4xl font-semibold text-slate-900 sm:text-5xl">{title}</h1>
-    {lead && <p class="mt-5 max-w-2xl text-lg text-slate-600">{lead}</p>}
+    <h1 lang={titleLang} id={anchorId} tabindex={anchorId ? -1 : undefined} class="mt-4 text-4xl font-semibold text-slate-900 sm:text-5xl">{title}</h1>
+    {lead && <p lang={leadLang} class="mt-5 max-w-2xl text-lg text-slate-600">{lead}</p>}
     <slot />
   </div>
 </header>
