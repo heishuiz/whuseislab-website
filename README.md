@@ -16,4 +16,4 @@
 
 ## 来源
 
-网站基于 [Lab Website Template](https://github.com/bchcohenlab/lab-website-template)，保留原 [MIT 许可证](LICENSE)。照片、文章和第三方资料的使用请与相应权利人确认。校园地图数据来自 [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，ResearchGate 图标来自 [Simple Icons](https://github.com/simple-icons/simple-icons)。
+网站基于 [Lab Website Template](https://github.com/bchcohenlab/lab-website-template)，保留原 [MIT 许可证](LICENSE)。照片、文章和第三方资料的使用请与相应权利人确认。校园地图数据来自 [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)。
