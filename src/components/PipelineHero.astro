@@ -1,0 +1,219 @@
+---
+interface Props {
+  class?: string;
+}
+const { class: className } = Astro.props;
+
+const steps = [
+  { id: "data", title: "Seismic Data", caption: "Stations & Waveforms", href: "/research" },
+  { id: "processing", title: "Processing", caption: "Quality Control & Analysis", href: "/research#ambient-noise" },
+  { id: "imaging", title: "Imaging", caption: "Tomography & Joint inversion", href: "/research#joint-inversion" },
+  { id: "interpretation", title: "Interpretation", caption: "Structures & Tectonics", href: "/research#structure-tectonics" },
+  { id: "applications", title: "Applications", caption: "Monitoring Subsurface changes", href: "/research#ambient-noise" },
+] as const;
+---
+
+<section class:list={["pipeline", className]} aria-label="Our research workflow">
+  <ol class="steps">
+    {steps.map((step) => (
+      <li class="step">
+        <a href={step.href} class="step-link">
+          <div class="icon">
+            <svg viewBox="0 0 96 96" fill="none" aria-hidden="true">
+              {step.id === "data" && (
+                <>
+                  <path class="soft-fill" d="M8 43 24 39 39 43 56 38 72 42 88 39 V63 H8 Z" />
+                  <path class="terrain" d="M8 43 24 39 39 43 56 38 72 42 88 39" />
+                  {[22, 48, 74].map((x) => (
+                    <g transform={`translate(${x} 28)`}>
+                      <rect class="surface-fill" x="-5" y="4" width="10" height="7" rx="1.5" />
+                      <path d="M0 4 V-5 M-5 0 Q0 -5 5 0" />
+                    </g>
+                  ))}
+                  <path class="signal-path" d="M47 58 23 41 M48 58 V40 M49 58 73 40" />
+                  <circle class="event-dot" cx="48" cy="58" r="3.2" />
+                  <path class="wave-line" d="M8 79 H20 L24 75 29 85 35 69 41 86 47 75 53 81 58 77 H88" />
+                </>
+              )}
+              {step.id === "processing" && (
+                <>
+                  <path class="muted-line" d="M8 23 H88" />
+                  <path class="wave-line" d="M8 23 H16 L19 17 23 29 27 13 31 32 36 19 41 25 46 18 50 28 54 22 60 26 65 16 70 29 74 21 H88" />
+                  <path class="soft-fill" d="M24 39 H70 L53 56 V65 L43 69 V56 Z" />
+                  <path class="signal-path" d="M47 30 V37 M48 69 V74" />
+                  <rect x="8" y="74" width="80" height="17" rx="3" />
+                  <path class="clean-wave" d="M13 83 H27 Q30 74 33 83 T39 83 T45 83 H83" />
+                  <circle class="surface-fill" cx="79" cy="51" r="9" />
+                  <path class="accent-line" d="m74 51 3 3 6-7" />
+                </>
+              )}
+              {step.id === "imaging" && (
+                <>
+                  <path class="soft-fill" d="M12 30 40 16 84 30 56 44 Z" />
+                  <path class="surface-fill" d="M12 30 56 44 V82 L12 68 Z" />
+                  <path class="soft-fill" d="M56 44 84 30 V68 L56 82 Z" />
+                  <path class="muted-line" d="m12 43 44 14 28-14 M12 56 56 70 84 56" />
+                  <path class="anomaly-fill" d="M24 43 C33 38 48 47 46 56 C44 65 32 64 26 57 C23 53 20 47 24 43Z" />
+                  <path class="anomaly-outline" d="M22 41 C34 35 52 46 49 58 C46 70 29 68 23 58 C19 51 17 45 22 41Z" />
+                  <path class="signal-path" d="M27 29 35 52 69 33" />
+                  <circle class="sensor-dot" cx="27" cy="29" r="2.7" />
+                  <circle class="sensor-dot" cx="69" cy="33" r="2.7" />
+                </>
+              )}
+              {step.id === "interpretation" && (
+                <>
+                  <path class="tectonic-left" d="M35 19 H14 m7-6-7 6 7 6" />
+                  <path class="tectonic-right" d="M65 19 H86 m-7-6 7 6-7 6" />
+                  <path class="soft-fill" d="M10 37 H51 L37 79 H10 Z" />
+                  <path class="soft-fill" d="M56 32 H86 V79 H42 Z" />
+                  <path class="muted-line" d="M10 52 H46 M10 66 H41 M52 47 H86 M47 62 H86" />
+                  <path class="fault-line" d="M56 30 39 81" />
+                  <circle class="event-dot" cx="49" cy="51" r="3.3" />
+                  <path class="event-ring" d="M40 51 A9 9 0 1 1 49 60" />
+                </>
+              )}
+              {step.id === "applications" && (
+                <>
+                  <rect class="surface-fill" x="8" y="15" width="80" height="59" rx="5" />
+                  <path d="M48 74 V84 M32 84 H64" />
+                  <path class="muted-line" d="M16 43 H80" />
+                  <path class="clean-wave" d="M15 30 H27 L32 26 37 35 43 21 49 36 55 28 62 31 H80" />
+                  <path class="monitor-scan" d="M16 21 V39" />
+                  <rect class="soft-fill" x="16" y="51" width="27" height="16" rx="2" />
+                  <path class="anomaly-outline" d="M22 66 29 52 M31 66 38 52" />
+                  <path class="fault-line" d="M25 67 33 51" />
+                  <path class="monitor-bar" style="--delay:0s" d="M53 66 V58" />
+                  <path class="monitor-bar" style="--delay:.25s" d="M64 66 V51" />
+                  <path class="monitor-bar" style="--delay:.5s" d="M75 66 V55" />
+                </>
+              )}
+            </svg>
+          </div>
+          <div class="step-copy">
+            <p class="step-title">{step.title}</p>
+            <p class="step-caption">{step.caption}</p>
+          </div>
+        </a>
+      </li>
+    ))}
+  </ol>
+</section>
+
+<style>
+  .steps {
+    display: grid;
+    gap: 1.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .step { position: relative; }
+  .step-link {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    min-height: 80px;
+    border-radius: .5rem;
+  }
+  .icon { flex-shrink: 0; }
+  .icon svg { display: block; width: 80px; height: 80px; }
+  .icon :is(circle, line, path, polyline, rect, polygon) {
+    stroke: var(--color-primary-600);
+    stroke-width: 2.3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .icon .soft-fill { fill: var(--color-primary-50); }
+  .icon .surface-fill { fill: #fff; }
+  .icon .muted-line { stroke: var(--color-primary-300); stroke-width: 1.6; }
+  .icon :is(.wave-line, .clean-wave, .accent-line, .signal-path, .fault-line) {
+    stroke: var(--color-accent-500);
+  }
+  .icon .signal-path { stroke-width: 1.6; stroke-dasharray: 3 5; }
+  .icon .event-dot { fill: var(--color-accent-500); stroke: #fff; stroke-width: 1; }
+  .icon .sensor-dot { fill: var(--color-primary-600); stroke: #fff; stroke-width: 1; }
+  .icon .anomaly-fill { fill: var(--color-accent-200); stroke: none; }
+  .icon .anomaly-outline { stroke: var(--color-accent-400); stroke-width: 1.4; }
+  .icon .event-ring { stroke: var(--color-accent-300); stroke-width: 1.6; }
+  .icon .monitor-bar { stroke: var(--color-primary-400); stroke-width: 4; }
+  .icon .monitor-scan { stroke: var(--color-primary-300); stroke-width: 1.5; }
+  .step-title {
+    margin: 0;
+    color: var(--color-primary-900);
+    font-family: var(--font-serif);
+    font-size: 1.25rem;
+    line-height: 1.3;
+    transition: color 180ms ease-out;
+  }
+  .step-caption {
+    margin: .375rem 0 0;
+    color: #475569;
+    font-size: .875rem;
+    line-height: 1.5;
+    text-wrap: balance;
+  }
+  .step-link:focus-visible .step-title { color: var(--color-accent-600); }
+  @media (hover: hover) {
+    .step-link:hover .step-title { color: var(--color-accent-600); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .step-title { transition: none; }
+  }
+  .step:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    left: 39px;
+    top: 82px;
+    width: 2px;
+    height: 15px;
+    background: var(--color-primary-200);
+  }
+  .step:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: 36px;
+    top: 90px;
+    width: 8px;
+    height: 8px;
+    border-top: 2px solid var(--color-primary-300);
+    border-right: 2px solid var(--color-primary-300);
+    transform: rotate(135deg);
+  }
+  @media (min-width: 768px) {
+    .steps { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1.5rem; }
+    .step-link { flex-direction: column; gap: .75rem; text-align: center; }
+    .icon svg { width: 96px; height: 96px; }
+    .step-title { font-size: 1.125rem; }
+    .step:not(:last-child)::before { display: none; }
+    .step:not(:last-child)::after {
+      left: auto;
+      right: -16px;
+      top: 44px;
+      transform: rotate(45deg);
+    }
+  }
+  @media (min-width: 1024px) {
+    .steps { gap: 2rem; }
+    .step-title { font-size: 1.25rem; }
+    .step:not(:last-child)::after { right: -20px; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .signal-path { animation: pipeline-flow 3s linear infinite; }
+    .event-dot { animation: pipeline-pulse 3.6s ease-in-out infinite; }
+    .event-ring { animation: pipeline-pulse 3.6s ease-in-out infinite reverse; }
+    .tectonic-left { animation: pipeline-tectonic 3.6s ease-in-out infinite; --drift: -4px; }
+    .tectonic-right { animation: pipeline-tectonic 3.6s ease-in-out infinite; --drift: 4px; }
+    .monitor-scan { animation: pipeline-scan 3.8s linear infinite; }
+    .monitor-bar {
+      transform-box: fill-box;
+      transform-origin: 50% 100%;
+      animation: pipeline-monitor 4s ease-in-out infinite;
+      animation-delay: var(--delay);
+    }
+  }
+  @keyframes pipeline-flow { to { stroke-dashoffset: -24; } }
+  @keyframes pipeline-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+  @keyframes pipeline-tectonic { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(var(--drift)); } }
+  @keyframes pipeline-scan { 0% { transform: translateX(0); opacity: 0; } 10%, 90% { opacity: .85; } 100% { transform: translateX(64px); opacity: 0; } }
+  @keyframes pipeline-monitor { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.7); } }
+</style>

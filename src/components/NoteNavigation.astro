@@ -1,0 +1,205 @@
+---
+import type { MarkdownHeading } from "astro";
+
+interface Props {
+  enabled: boolean;
+  headings: MarkdownHeading[];
+  parentHref: string;
+}
+
+const { enabled, headings, parentHref } = Astro.props;
+const sections = headings.filter(({ depth }) => depth === 2 || depth === 3);
+---
+
+{enabled ? <div class="note-layout" data-note-navigation>
+  {sections.length > 1 && ["mobile", "desktop"].map((mode) => {
+    const mobile = mode === "mobile";
+    const Tag = mobile ? "details" : "aside";
+    return (
+      <Tag class={mobile ? "rail-mobile" : "rail-desktop"} data-mobile-toc={mobile || undefined}>
+        {mobile && (
+          <summary>
+            <span>本文目录</span>
+            <span data-current-section />
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </summary>
+        )}
+        <nav class="rail-navigation" aria-label="本文目录">
+          <p class="rail-title">本文目录</p>
+          <div class="rail-list" data-rail>
+            <span class="rail-progress" aria-hidden="true" />
+            <span class="rail-marker" aria-hidden="true" />
+            {sections.map(({ slug, text, depth }) => (
+              <a class="rail-link" href={`#${slug}`} data-depth={depth - 2} title={text}>{text}</a>
+            ))}
+          </div>
+        </nav>
+      </Tag>
+    );
+  })}
+  <slot />
+  <div class="note-end">
+    <a class="note-end-back" href={parentHref}><span aria-hidden="true">←</span> 返回笔记目录</a>
+    <a class="note-end-top" href="#note-top">回到文首 <span aria-hidden="true">↑</span></a>
+  </div>
+</div> : <slot />}
+
+<script>
+  const reader = document.querySelector<HTMLElement>("[data-note-navigation]");
+  if (reader) {
+    const header = document.querySelector<HTMLElement>("body > header");
+    const top = document.getElementById("note-top");
+    const mobile = reader.querySelector<HTMLDetailsElement>("[data-mobile-toc]");
+    const rails = [...reader.querySelectorAll<HTMLElement>("[data-rail]")];
+    const linkGroups = rails.map((rail) => [...rail.querySelectorAll<HTMLAnchorElement>(".rail-link")]);
+    const links = linkGroups[0] ?? [];
+    const headings = links.map((link) => document.getElementById(decodeURIComponent(link.hash.slice(1))));
+    const images = [...reader.querySelectorAll<HTMLImageElement>("article img")];
+    let scheduled = false;
+    let anchorTarget: HTMLElement | null = null;
+
+    headings.forEach((heading) => heading?.setAttribute("tabindex", "-1"));
+
+    function measureOffset() {
+      const offset = (header?.getBoundingClientRect().height ?? 64) + 20;
+      const mobileHeight = mobile?.querySelector("summary")?.getBoundingClientRect().height ?? 0;
+      const anchorOffset = window.matchMedia("(max-width: 1199px)").matches ? offset + mobileHeight + 12 : offset;
+      reader!.style.setProperty("--reader-offset", `${offset}px`);
+      headings.forEach((heading) => { if (heading) heading.style.scrollMarginTop = `${anchorOffset}px`; });
+      if (top) top.style.scrollMarginTop = `${offset}px`;
+      return anchorOffset;
+    }
+
+    function update() {
+      scheduled = false;
+      const offset = measureOffset();
+      if (!headings.length) return;
+      let index = 0;
+      headings.forEach((heading, i) => { if (heading && heading.getBoundingClientRect().top <= offset + 6) index = i; });
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 8) index = headings.length - 1;
+      rails.forEach((rail, groupIndex) => {
+        const items = linkGroups[groupIndex];
+        items.forEach((link, i) => {
+          if (i === index) link.setAttribute("aria-current", "location");
+          else link.removeAttribute("aria-current");
+          link.classList.toggle("is-past", i < index);
+        });
+        const active = items[index];
+        if (active) rail.style.setProperty("--rail-position", `${active.offsetTop + 16}px`);
+      });
+      const current = reader!.querySelector<HTMLElement>("[data-current-section]");
+      if (current) current.textContent = links[index]?.textContent ?? "";
+    }
+
+    function schedule() {
+      if (scheduled) return;
+      scheduled = true;
+      requestAnimationFrame(update);
+    }
+
+    function releaseAnchor() { anchorTarget = null; }
+
+    function precedingImagesReady(target: HTMLElement) {
+      return images.every((image) => !(image.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING) || image.complete);
+    }
+
+    function alignAnchor(behavior: ScrollBehavior = "auto") {
+      if (!anchorTarget) return;
+      measureOffset();
+      anchorTarget.scrollIntoView({ block: "start", behavior });
+      if (precedingImagesReady(anchorTarget)) releaseAnchor();
+    }
+
+    reader.querySelectorAll<HTMLAnchorElement>(".rail-link").forEach((link) => link.addEventListener("click", (event) => {
+      event.preventDefault();
+      if (mobile) mobile.open = false;
+      const target = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+      if (!target) return;
+      if (location.hash !== link.hash) history.pushState(history.state, "", link.hash);
+      anchorTarget = target;
+      requestAnimationFrame(() => {
+        target.focus({ preventScroll: true });
+        alignAnchor();
+      });
+    }));
+
+    reader.querySelector(".note-end-top")?.addEventListener("click", () => {
+      releaseAnchor();
+      requestAnimationFrame(() => top?.focus({ preventScroll: true }));
+    });
+
+    function imageSettled() {
+      alignAnchor("instant");
+      schedule();
+    }
+    images.forEach((image) => {
+      image.addEventListener("load", imageSettled);
+      image.addEventListener("error", imageSettled);
+    });
+
+    function restoreHash() {
+      const target = headings.find((heading) => heading?.id === decodeURIComponent(location.hash.slice(1)));
+      anchorTarget = target ?? null;
+      requestAnimationFrame(() => { alignAnchor("instant"); schedule(); });
+    }
+
+    window.addEventListener("wheel", releaseAnchor, { passive: true });
+    window.addEventListener("touchstart", releaseAnchor, { passive: true });
+    window.addEventListener("pointerdown", releaseAnchor, { passive: true });
+    window.addEventListener("keydown", releaseAnchor);
+    mobile?.addEventListener("toggle", schedule);
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    window.addEventListener("hashchange", restoreHash);
+    if (header) new ResizeObserver(schedule).observe(header);
+    update();
+    if (location.hash) restoreHash();
+  }
+</script>
+
+<style>
+  .note-layout { --reader-offset: 85px; display: grid; grid-template-columns: minmax(0, 1fr) 220px; column-gap: 40px; align-items: start; }
+  .note-layout > :global(article) { grid-column: 1; grid-row: 1; min-width: 0; }
+  .note-layout > :global(section) { grid-column: 1; }
+  .note-layout :global(article h2), .note-layout :global(article h3), :global(#note-top) { scroll-margin-top: var(--reader-offset, 85px); }
+  .rail-desktop { grid-column: 2; grid-row: 1 / span 3; position: sticky; top: var(--reader-offset); max-height: calc(100dvh - var(--reader-offset) - 24px); overflow-y: auto; scrollbar-width: thin; padding: 0 4px; }
+  .rail-title { color: #718096; font-size: 12px; font-weight: 600; margin: 0 0 14px; letter-spacing: .03em; }
+  .rail-list { position: relative; }
+  .rail-list::before { content: ""; position: absolute; left: 5px; top: 16px; bottom: 16px; border-left: 1px dashed #ccd9e5; }
+  .rail-progress { position: absolute; left: 5px; top: 16px; width: 1px; height: max(0px, calc(var(--rail-position, 16px) - 16px)); background: #d6409f; pointer-events: none; }
+  .rail-marker { position: absolute; left: 1px; top: 0; width: 9px; height: 9px; border-radius: 50%; background: #d6409f; box-shadow: 0 0 0 4px #fff; transform: translateY(calc(var(--rail-position, 16px) - 4px)); transition: transform 220ms cubic-bezier(.2,.7,.2,1); pointer-events: none; z-index: 1; }
+  .rail-link { position: relative; display: block; padding: 7px 0 7px 24px; color: #718096; font-size: 13px; line-height: 1.5; text-decoration: none; transition: color 160ms; overflow-wrap: anywhere; }
+  .rail-link::before { content: ""; position: absolute; left: 3px; top: 14px; width: 5px; height: 5px; border-radius: 50%; background: #d5dfe8; }
+  .rail-link[data-depth="1"] { padding-left: 34px; }
+  .rail-link.is-past::before { background: #e9b4d5; }
+  .rail-link:hover, .rail-link:focus-visible { color: #124d80; }
+  .rail-link[aria-current="location"] { color: #b92d85; font-weight: 600; }
+  .rail-mobile { display: none; }
+  .note-end { grid-column: 1; display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-top: 40px; padding-top: 20px; border-top: 1px solid #e2e8f0; font-size: 14px; }
+  .note-end-back { display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px; border: 1px solid #d4e0ec; border-radius: 6px; color: #124d80; }
+  .note-end-back:hover { border-color: #79b5e2; background: #f5f9fc; }
+  .note-end-top { color: #64748b; white-space: nowrap; }
+  .note-end-top:hover { color: #124d80; }
+  @media (max-width: 1199px) {
+    .note-layout { display: block; }
+    .rail-desktop { display: none; }
+    .rail-mobile { display: block; position: sticky; top: calc(var(--reader-offset) - 20px); z-index: 30; margin-bottom: 24px; border: 1px solid #dbe5ee; border-radius: 7px; background: #fffffffa; }
+    .rail-mobile summary { display: flex; align-items: center; gap: 12px; padding: 12px 14px; list-style: none; color: #124d80; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .rail-mobile summary::-webkit-details-marker { display: none; }
+    .rail-mobile summary svg { flex-shrink: 0; transition: transform 180ms; }
+    .rail-mobile[open] summary svg { transform: rotate(180deg); }
+    .rail-mobile [data-current-section] { margin-left: auto; min-width: 0; max-width: 58%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #b92d85; font-size: 12px; font-weight: 400; }
+    .rail-mobile .rail-navigation { max-height: min(55dvh, 420px); overflow-y: auto; padding: 0 16px 16px; }
+    .rail-mobile .rail-title { display: none; }
+    .rail-mobile .rail-link { font-size: 14px; }
+  }
+  @media (max-width: 639px) {
+    .note-end { gap: 12px; font-size: 13px; }
+    .note-end-back { padding: 9px 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rail-marker, .rail-link, .rail-mobile summary svg { transition: none; }
+  }
+</style>

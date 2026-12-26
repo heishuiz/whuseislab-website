@@ -1,0 +1,408 @@
+---
+import { Image, getImage } from "astro:assets";
+import type { CollectionEntry } from "astro:content";
+import { photoTransform } from "../lib/gallery";
+
+interface Props {
+  items: CollectionEntry<"gallery">[];
+}
+const { items } = Astro.props;
+
+const fmtDate = (d: Date) =>
+  d.toLocaleDateString("en-US", { year: "numeric", month: "long" });
+
+const coverTransform = (item: CollectionEntry<"gallery">) => [
+  photoTransform(item.data.rotation, item.data.thumbnailCropRight ?? item.data.cropRight),
+  item.data.thumbnailScale !== 1 ? `scale(${item.data.thumbnailScale})` : undefined,
+].filter(Boolean).join(" ");
+
+// Pre-generate each album's photos for the full-size lightbox view.
+const full = await Promise.all(
+  items.map(async (item) => Promise.all(
+    [{ image: item.data.image, caption: item.data.caption, rotation: 0, cropRight: 0, cropLeft: 0 }, ...item.data.photos].map(async (photo, index) => {
+      const rendered = await getImage({ src: photo.image, width: Math.min(1600, photo.image.width), format: "webp" });
+      return ({
+      src: rendered.src,
+      ratio: rendered.attributes.width / rendered.attributes.height,
+      preview: (await getImage({ src: photo.image, width: Math.min(400, photo.image.width), format: "webp" })).src,
+      width: photo.image.width,
+      height: photo.image.height,
+      alt: photo.caption,
+      transform: index === 0 ? item.data.lightboxUseCoverCrop
+        ? coverTransform(item)
+        : photoTransform(item.data.rotation, item.data.cropRight) ?? "" : photoTransform(photo.rotation, photo.cropRight, photo.cropLeft) ?? "",
+      frame: index === 0 && item.data.lightboxUseCoverCrop ? {
+        ratio: 3 / 2,
+        position: item.data.thumbnailPosition,
+        origin: item.data.thumbnailScale !== 1 ? item.data.thumbnailPosition : "center",
+      } : undefined,
+    }); }),
+  )),
+);
+---
+
+<div class="mx-auto grid w-full max-w-7xl grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+  {
+    items.map((item, i) => (
+      <figure class="gallery-card overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <button
+          type="button"
+          class="group relative block aspect-[3/2] w-full cursor-zoom-in overflow-hidden"
+          data-lightbox
+          data-photos={JSON.stringify(full[i])}
+          data-caption={item.data.title ?? item.data.caption}
+          data-date={`${fmtDate(item.data.date)}${item.data.location ? ` · ${item.data.location}` : ""}`}
+          data-rotation={item.data.rotation}
+          data-crop-right={item.data.cropRight}
+          data-transform={photoTransform(item.data.rotation, item.data.cropRight)}
+          aria-label={`View full-size photo: ${item.data.caption}`}
+        >
+          <Image
+            src={item.data.image}
+            alt={item.data.caption}
+            widths={[400, 800]}
+            sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+            class="block h-full w-full object-cover transition-opacity duration-150 group-hover:opacity-95"
+            style={`object-position: ${item.data.thumbnailPosition}; transform: ${coverTransform(item) || "none"}; ${item.data.thumbnailScale !== 1 ? `transform-origin: ${item.data.thumbnailPosition};` : ""}`}
+          />
+          {full[i].length > 1 && <span class="absolute bottom-3 right-3 rounded-full bg-slate-900/70 px-3 py-1 text-xs font-medium text-white">{full[i].length} photos</span>}
+        </button>
+        <figcaption class="gallery-caption p-4">
+          <div>
+            <h2 class="font-serif text-xl text-slate-900">{item.data.title ?? item.data.caption}</h2>
+            {item.data.title && item.data.caption !== item.data.title && <p class="mt-2 text-sm text-slate-700">{item.data.caption}</p>}
+            {item.data.description && <p class="mt-3 text-sm leading-relaxed text-slate-600">{item.data.description}</p>}
+          </div>
+          <p class="text-xs text-slate-600">{fmtDate(item.data.date)}{item.data.location && ` · ${item.data.location}`}</p>
+          {item.data.url && (
+            <a href={item.data.url} target="_blank" rel="noopener noreferrer" class="inline-flex text-sm font-medium text-primary-700 hover:text-accent-600">
+              Read the report <span class="ml-1" aria-hidden="true">&rarr;</span>
+            </a>
+          )}
+        </figcaption>
+      </figure>
+    ))
+  }
+</div>
+
+<dialog
+  id="lightbox"
+  class="photo-viewer"
+  aria-label="Photo viewer"
+  aria-describedby="lightbox-caption"
+>
+  <div class="relative">
+    <button
+      type="button"
+      id="lightbox-close"
+      class="absolute right-2 top-2 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-slate-900/60 text-white transition-colors hover:bg-slate-900/85"
+      aria-label="Close"
+    >
+      <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path stroke-linecap="round" d="M6 6l12 12M18 6 6 18" />
+      </svg>
+    </button>
+    <button
+      type="button"
+      id="lightbox-photo"
+      class="photo-viewer-frame"
+      aria-label="Close full-size photo"
+    >
+      <img
+        id="lightbox-img"
+        src=""
+        alt=""
+        class="block h-full w-full object-contain"
+      />
+      <span id="lightbox-loading" class="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-slate-900/70 px-3 py-1 text-xs text-white" role="status" hidden>Loading photo…</span>
+    </button>
+    <p id="lightbox-caption" class="mt-3 text-center text-sm text-white"></p>
+    <div id="lightbox-navigation" class="flex items-center justify-center gap-4" hidden>
+      <button id="lightbox-previous" type="button" class="photo-viewer-nav" aria-label="Previous photo">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m14 6-6 6 6 6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      </button>
+      <span id="lightbox-count" class="min-w-12 text-center text-sm tabular-nums text-white" aria-live="polite"></span>
+      <button id="lightbox-next" type="button" class="photo-viewer-nav" aria-label="Next photo">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m10 6 6 6-6 6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      </button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+  const dialog = document.getElementById("lightbox") as HTMLDialogElement | null;
+  if (dialog) {
+    const img = document.getElementById("lightbox-img") as HTMLImageElement;
+    const cap = document.getElementById("lightbox-caption") as HTMLElement;
+    const closeBtn = document.getElementById("lightbox-close") as HTMLButtonElement;
+    const photoBtn = document.getElementById("lightbox-photo") as HTMLButtonElement;
+    const navigation = document.getElementById("lightbox-navigation") as HTMLElement;
+    const count = document.getElementById("lightbox-count") as HTMLElement;
+    const previousBtn = document.getElementById("lightbox-previous") as HTMLButtonElement;
+    const nextBtn = document.getElementById("lightbox-next") as HTMLButtonElement;
+    type Photo = { src: string; preview: string; alt: string; transform: string; width: number; height: number; ratio: number; frame?: { ratio: number; position: string; origin: string } };
+    let photos: Photo[] = [];
+    const loading = document.getElementById("lightbox-loading") as HTMLElement;
+    const cache = new Map<string, { image: HTMLImageElement; ready: Promise<HTMLImageElement | null> }>();
+    let selection = 0;
+    const loadPhoto = (src: string) => {
+      const existing = cache.get(src);
+      if (existing) return existing;
+      const image = new window.Image();
+      image.decoding = "async";
+      image.src = src;
+      const entry = { image, ready: image.decode().then(() => image).catch(() => null) };
+      cache.set(src, entry);
+      return entry;
+    };
+    const readyImage = (src: string) => {
+      const image = cache.get(src)?.image;
+      return image?.complete && image.naturalWidth ? image : undefined;
+    };
+    let photoIndex = 0;
+    let touchStart: { x: number; y: number } | undefined;
+    let suppressPhotoClick = false;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    let trigger: HTMLButtonElement | undefined;
+    let phase: "closed" | "opening" | "open" | "closing" = "closed";
+    let previousOverflow = "";
+    let animations: Animation[] = [];
+    const cancelAnimations = () => {
+      for (const animation of animations) animation.cancel();
+      animations = [];
+    };
+    const animate = (element: HTMLElement, frames: Keyframe[], options: KeyframeAnimationOptions) => {
+      const animation = element.animate(frames, options);
+      animations.push(animation);
+      return animation;
+    };
+    const thumbnailTransform = () => {
+      const from = photoBtn.getBoundingClientRect();
+      const to = trigger!.getBoundingClientRect();
+      return `translate(${to.x - from.x}px, ${to.y - from.y}px) scale(${to.width / from.width}, ${to.height / from.height})`;
+    };
+    const showPhoto = (index: number, thumbnail?: string) => {
+      const currentSelection = ++selection;
+      photoIndex = (index + photos.length) % photos.length;
+      const photo = photos[photoIndex];
+      const available = readyImage(photo.src) ?? readyImage(photo.preview);
+      if (available || thumbnail) img.src = available?.src ?? thumbnail!;
+      img.alt = photo.alt;
+      img.style.transform = photo.transform;
+      img.style.objectFit = photo.frame ? "cover" : "contain";
+      img.style.objectPosition = photo.frame?.position ?? "center";
+      img.style.transformOrigin = photo.frame?.origin ?? "center";
+      dialog.style.setProperty("--photo-ratio", String(photo.frame?.ratio ?? photo.ratio));
+      count.textContent = `${photoIndex + 1} / ${photos.length}`;
+      loading.hidden = Boolean(readyImage(photo.src));
+      photoBtn.setAttribute("aria-busy", String(!loading.hidden));
+      const selected = loadPhoto(photo.src);
+      if (!available && !thumbnail) {
+        loadPhoto(photo.preview).ready.then((image) => {
+          if (image && selection === currentSelection && !readyImage(photo.src)) img.src = image.src;
+        });
+      }
+      selected.ready.then((image) => {
+        if (selection !== currentSelection) return;
+        if (image) img.src = image.src;
+        loading.hidden = true;
+        photoBtn.setAttribute("aria-busy", "false");
+      });
+      if (photos.length > 1) {
+        for (const adjacent of [-1, 1]) {
+          const next = photos[(photoIndex + adjacent + photos.length) % photos.length];
+          loadPhoto(next.preview);
+          loadPhoto(next.src);
+        }
+      }
+    };
+    const movePhoto = (direction: number) => {
+      if ((phase === "open" || phase === "opening") && photos.length > 1) showPhoto(photoIndex + direction);
+    };
+
+    document
+      .querySelectorAll<HTMLButtonElement>("[data-lightbox]")
+      .forEach((btn) => {
+        const warmCover = () => {
+          const cover = (JSON.parse(btn.dataset.photos ?? "[]") as Photo[])[0];
+          if (cover) loadPhoto(cover.src);
+        };
+        btn.addEventListener("pointerenter", warmCover, { once: true });
+        btn.addEventListener("focus", warmCover, { once: true });
+        btn.addEventListener("click", async () => {
+          if (phase !== "closed") return;
+          phase = "opening";
+          trigger = btn;
+          cancelAnimations();
+          photos = JSON.parse(btn.dataset.photos ?? "[]");
+          showPhoto(0, btn.querySelector("img")?.currentSrc);
+          navigation.hidden = photos.length < 2;
+          suppressPhotoClick = false;
+          const date = btn.dataset.date ? ` · ${btn.dataset.date}` : "";
+          cap.textContent = (btn.dataset.caption ?? "") + date;
+          previousOverflow = document.body.style.overflow;
+          document.body.style.overflow = "hidden";
+          dialog.showModal();
+          if (!reduced.matches) {
+            const animation = animate(photoBtn, [
+              { transform: thumbnailTransform(), borderRadius: "0px" },
+              { transform: "none", borderRadius: "10px" },
+            ], { duration: 220, easing: "cubic-bezier(.2, .75, .2, 1)" });
+            for (const element of [cap, closeBtn, navigation]) animate(element,
+              [{ opacity: 0 }, { opacity: 1 }],
+              { duration: 120, delay: 70, fill: "backwards" },
+            );
+            await animation.finished.catch(() => {});
+          }
+          if (phase === "opening") phase = "open";
+        });
+      });
+
+    const close = async () => {
+      if (!dialog.open || phase === "closing") return;
+      phase = "closing";
+      selection++;
+      loading.hidden = true;
+      const currentTransform = getComputedStyle(photoBtn).transform;
+      cancelAnimations();
+      if (!reduced.matches && trigger) {
+        dialog.setAttribute("data-closing", "");
+        for (const element of [cap, closeBtn, navigation]) animate(element,
+          [{ opacity: 1 }, { opacity: 0 }],
+          { duration: 100, fill: "forwards" },
+        );
+        const animation = animate(photoBtn, [
+          { transform: currentTransform, borderRadius: "10px" },
+          { transform: thumbnailTransform(), borderRadius: "0px" },
+        ], { duration: 160, easing: "cubic-bezier(.4, 0, .2, 1)" });
+        await animation.finished.catch(() => {});
+      }
+      dialog.close();
+      dialog.removeAttribute("data-closing");
+      cancelAnimations();
+      document.body.style.overflow = previousOverflow;
+      phase = "closed";
+      trigger?.focus({ preventScroll: true });
+    };
+    closeBtn.addEventListener("click", close);
+    photoBtn.addEventListener("click", () => {
+      if (!suppressPhotoClick) close();
+      suppressPhotoClick = false;
+    });
+    previousBtn.addEventListener("click", () => movePhoto(-1));
+    nextBtn.addEventListener("click", () => movePhoto(1));
+    dialog.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        event.preventDefault();
+        movePhoto(event.key === "ArrowLeft" ? -1 : 1);
+      }
+    });
+    photoBtn.addEventListener("touchstart", (event) => {
+      suppressPhotoClick = false;
+      touchStart = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : undefined;
+    }, { passive: true });
+    photoBtn.addEventListener("touchend", (event) => {
+      if (!touchStart || !event.changedTouches.length) return;
+      const dx = event.changedTouches[0].clientX - touchStart.x;
+      const dy = event.changedTouches[0].clientY - touchStart.y;
+      touchStart = undefined;
+      if (photos.length > 1 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+        suppressPhotoClick = true;
+        movePhoto(dx < 0 ? 1 : -1);
+      }
+    }, { passive: true });
+    photoBtn.addEventListener("touchcancel", () => { touchStart = undefined; });
+    dialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      close();
+    });
+    reduced.addEventListener("change", () => {
+      if (reduced.matches) cancelAnimations();
+    });
+    // Click on the backdrop (outside the image card) closes the viewer.
+    dialog.addEventListener("click", (e) => {
+      if (e.target === dialog) close();
+    });
+  }
+</script>
+
+<style>
+  .gallery-card {
+    display: grid;
+    grid-template-rows: auto 1fr;
+  }
+  .gallery-caption {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .photo-viewer {
+    --photo-ratio: 1.5;
+    width: min(64rem, calc(100vw - 32px), calc((100dvh - 190px - 2 * env(safe-area-inset-bottom, 0px)) * var(--photo-ratio)));
+    max-width: none;
+    max-height: none;
+    margin: auto;
+    padding: 0;
+    border: none;
+    overflow: visible;
+    background: transparent;
+  }
+  .photo-viewer::backdrop {
+    background: rgb(10 25 42 / .8);
+    animation: photo-backdrop-in 220ms ease both;
+  }
+  .photo-viewer[data-closing]::backdrop {
+    animation: photo-backdrop-out 160ms ease both;
+  }
+  .photo-viewer-frame {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: var(--photo-ratio);
+    padding: 0;
+    border: none;
+    border-radius: 10px;
+    overflow: hidden;
+    background: transparent;
+    cursor: zoom-out;
+    transform-origin: 0 0;
+  }
+  #lightbox-navigation {
+    position: fixed;
+    left: 50%;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%);
+  }
+  #lightbox-navigation[hidden] { display: none; }
+  .photo-viewer-nav {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid rgb(255 255 255 / .3);
+    border-radius: 50%;
+    color: white;
+    background: rgb(255 255 255 / .08);
+    cursor: pointer;
+    transition: background 160ms;
+  }
+  .photo-viewer-nav:hover { background: rgb(255 255 255 / .2); }
+  .photo-viewer-nav:focus-visible {
+    outline: none;
+    box-shadow: none;
+    border-color: rgb(255 255 255 / .8);
+    background: rgb(255 255 255 / .2);
+  }
+  @keyframes photo-backdrop-in {
+    from { background: rgb(10 25 42 / 0); }
+    to { background: rgb(10 25 42 / .8); }
+  }
+  @keyframes photo-backdrop-out {
+    from { background: rgb(10 25 42 / .8); }
+    to { background: rgb(10 25 42 / 0); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .photo-viewer::backdrop { animation: none; }
+  }
+</style>

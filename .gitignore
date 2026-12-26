@@ -1,0 +1,27 @@
+# Local development
+node_modules/
+dist/
+.astro/
+.npm-cache/
+*.log
+.vscode/
+.idea/
+.DS_Store
+
+# Private working files
+.local/
+.env
+.env.*
+docs/
+meeting-files/
+scripts/.cache/
+.playwright-mcp/
+.claude/
+*.bundle
+
+# Use web-ready photos
+/src/assets/gallery/*.[jJ][pP][gG]
+/src/assets/gallery/*.[jJ][pP][eE][gG]
+/src/assets/people/*.[jJ][pP][gG]
+/src/assets/people/*.[jJ][pP][eE][gG]
+/*.png

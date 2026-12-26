@@ -1,0 +1,138 @@
+import { readFileSync, readdirSync, existsSync, writeFileSync } from "node:fs";
+import { resolve, relative, join } from "node:path";
+import { createHash } from "node:crypto";
+import { load } from "cheerio";
+
+const root = resolve(import.meta.dirname, "..");
+const dist = join(root, "dist");
+const online = process.argv.includes("--online");
+const output = process.argv[process.argv.indexOf("--output") + 1];
+if (!process.argv.includes("--output") || !output) throw new Error("Use --output <JSON path> [--online]");
+const base = "https://whuseislab.com";
+const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+  entry.isDirectory() ? walk(join(dir, entry.name)) : entry.name.endsWith(".html") ? [join(dir, entry.name)] : []);
+const routeFor = (file) => "/" + relative(dist, file).replaceAll("\\", "/").replace(/index\.html$/, "");
+const hash = (value) => createHash("sha256").update(value).digest("hex");
+const docs = new Map(walk(dist).map((file) => [routeFor(file), { file, $: load(readFileSync(file, "utf8")) }]));
+const primary = ["website-guide", "recommended-reading", "useful-websites", "software-tools", "paper-conference-notes", "journals"];
+const failures = [];
+const observations = [];
+const pages = [];
+let internalReferences = 0;
+const downloads = new Map();
+const images = new Map();
+const normalizedMain = ($) => {
+  const main = $("main").clone();
+  const decode = (hex) => {
+    const key = parseInt(hex.slice(0, 2), 16);
+    return Array.from({ length: (hex.length - 2) / 2 }, (_, index) => String.fromCharCode(parseInt(hex.slice(index * 2 + 2, index * 2 + 4), 16) ^ key)).join("");
+  };
+  main.find('a[href^="/cdn-cgi/l/email-protection#"]').each((_, element) => {
+    const link = $(element);
+    link.attr("href", "mailto:" + decode(link.attr("href").split("#")[1]));
+  });
+  main.find("span.__cf_email__[data-cfemail]").each((_, element) => $(element).replaceWith(decode($(element).attr("data-cfemail"))));
+  main.find('script[src*="email-decode.min.js"]').remove();
+  return main.html();
+};
+for (const [route, { file, $ }] of docs) {
+  const issues = [];
+  const check = (condition, issue) => { if (!condition) issues.push(issue); };
+  check($("main").length === 1, "main landmark count");
+  check($("h1").length === 1, "h1 count");
+  check(Boolean($("title").text().trim()), "missing title");
+  check(Boolean($('meta[name="description"]').attr("content")), "missing description");
+  check(route === "/404.html" || $('link[rel="canonical"]').attr("href") === base + route, "canonical does not match route");
+  const seen = new Set(), duplicates = new Set();
+  $("[id]").each((_, element) => {
+    const id = $(element).attr("id");
+    if (seen.has(id)) duplicates.add(id);
+    seen.add(id);
+  });
+  check(duplicates.size === 0, "duplicate IDs: " + [...duplicates].join(", "));
+  const navExpected = route === "/" ? "/" : "/" + route.split("/")[1];
+  const active = $('nav[aria-label="Primary"] a[aria-current="page"]');
+  check(route === "/404.html" ? active.length === 0 : active.length === 1 && active.attr("href") === navExpected, "incorrect active navigation");
+  const back = $("main header a").first();
+  if (/^\/resources\/[^/]+\//.test(route)) {
+    const slug = route.split("/")[2];
+    const expected = primary.includes(slug) ? "/resources/" : slug === "server-guide" ? "/resources/software-tools/" : "/resources/paper-conference-notes/";
+    check(back.attr("href") === expected, "incorrect resource return parent");
+    if (!primary.includes(slug)) check(Boolean(docs.get(expected)?.$.root().find(`article a[href="${route}"]`).length), "parent has no detail link");
+  }
+  if (/^\/people\/[^/]+\//.test(route)) check(back.attr("href") === "/people", "incorrect member return parent");
+  $("a[href]").each((_, element) => {
+    const a = $(element), href = a.attr("href");
+    const url = new URL(href, base + route);
+    if (url.origin === base) {
+      const path = decodeURIComponent(url.pathname);
+      const target = /\.[^/]+$/.test(path) ? join(dist, path) : join(dist, path, "index.html");
+      check(existsSync(target), "missing internal target: " + href);
+      if (url.hash) {
+        const targetRoute = /\.[^/]+$/.test(path) ? path : path.replace(/\/$/, "") + "/";
+        const page = docs.get(targetRoute);
+        const id = decodeURIComponent(url.hash.slice(1));
+        check(Boolean(page && (page.$("[id]").toArray().some((node) => page.$(node).attr("id") === id) || page.$("[data-area]").toArray().some((node) => page.$(node).attr("data-area") === id))), "missing internal anchor: " + href);
+      }
+      internalReferences++;
+    }
+    check(Boolean(a.text().trim() || a.attr("aria-label") || a.find("img[alt]").length), "link has no accessible text: " + href);
+    if (a.hasClass("download-button")) downloads.set(href, { url: href, label: a.attr("aria-label"), pages: [...(downloads.get(href)?.pages ?? []), route] });
+  });
+  $("img").each((_, element) => {
+    const img = $(element), src = img.attr("src");
+    check(img.attr("alt") !== undefined, "image missing alt: " + src);
+    if (src && new URL(src, base).origin === "https://files.whuseislab.com") images.set(src, { url: src, pages: [...(images.get(src)?.pages ?? []), route] });
+  });
+  $("input:not([type=hidden])").each((_, element) => {
+    const input = $(element);
+    check(Boolean(input.attr("aria-label") || input.attr("aria-labelledby") || $('label[for="' + input.attr("id") + '"]').length), "input missing persistent accessible label: " + input.attr("id"));
+  });
+  $("button[data-filter], button[data-area], button[data-sort]").each((_, element) => {
+    check(["true", "false"].includes($(element).attr("aria-pressed")), "filter or sort control missing pressed state");
+  });
+  const headings = $("main h1, main h2, main h3, main h4, main h5, main h6").toArray().map((node) => ({ level: Number(node.tagName.slice(1)), text: $(node).text().trim() }));
+  let previous = 0;
+  for (const heading of headings) {
+    if (heading.level > previous + 1 && previous) observations.push({ route, issue: "heading level jump", previous, heading });
+    previous = heading.level;
+  }
+  failures.push(...issues.map((issue) => ({ route, issue })));
+  pages.push({ route, title: $("title").text(), h1: $("h1").text(), description: $('meta[name="description"]').attr("content"), back: back.length ? { label: back.text().trim(), href: back.attr("href") } : null, articleHash: $("article").length ? hash($("article").html()) : null, headingCount: headings.length, htmlBytes: readFileSync(file).length, issues });
+}
+const pubPage = docs.get("/publications/").$;
+const pubs = pubPage("[data-pub]").toArray().map((node) => ({ title: pubPage(node).find("p a").first().text(), doi: pubPage(node).find('a[href^="https://doi.org/"]').first().attr("href"), year: pubPage(node).attr("data-year") }));
+const teacher = docs.get("/people/jiangtao-li/").$("[data-pub]").length;
+const production = [];
+if (online) {
+  const routes = [...docs.keys()];
+  for (let i = 0; i < routes.length; i += 5) {
+    production.push(...await Promise.all(routes.slice(i, i + 5).map(async (route) => {
+      try {
+        const response = await fetch(base + route, { headers: { "user-agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(15000) });
+        const remote = load(await response.text());
+        const local = docs.get(route).$;
+        const mainEqual = remote("main").html() === local("main").html();
+        const mainEqualAfterEmailNormalization = normalizedMain(remote) === normalizedMain(local);
+        const scripts = (page) => page("script").toArray().filter((node) => !page(node).attr("src") && page(node).attr("type") !== "application/ld+json").map((node) => page(node).html()).filter(Boolean);
+        const scriptEqual = JSON.stringify(scripts(remote).filter((script) => scripts(local).includes(script))) === JSON.stringify(scripts(local));
+        return { route, status: response.status, mainEqual, mainEqualAfterEmailNormalization, scriptEqual, inlineStylesEqual: JSON.stringify(remote("style").toArray().map((node) => remote(node).html())) === JSON.stringify(local("style").toArray().map((node) => local(node).html())), titleEqual: remote("title").text() === local("title").text(), canonicalEqual: remote('link[rel="canonical"]').attr("href") === local('link[rel="canonical"]').attr("href"), descriptionEqual: remote('meta[name="description"]').attr("content") === local('meta[name="description"]').attr("content"), url: response.url };
+      } catch (error) { return { route, error: error.message }; }
+    })));
+    console.log(`Production checked ${production.length}/${routes.length}`);
+  }
+  for (const page of production) {
+    if (page.error) failures.push({ route: page.route, issue: "production request failed: " + page.error });
+    else {
+      if (page.status !== 200) failures.push({ route: page.route, issue: "production page status: " + page.status });
+      for (const field of ["mainEqualAfterEmailNormalization", "scriptEqual", "inlineStylesEqual", "titleEqual", "canonicalEqual", "descriptionEqual"]) {
+        if (!page[field]) failures.push({ route: page.route, issue: "production mismatch: " + field });
+      }
+    }
+  }
+}
+const result = { date: new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Shanghai" }), checkedAt: new Date().toISOString(), root, scope: "Generated pages; structure and source/production comparison, not a complete accessibility certification", summary: { pages: pages.length, people: pages.filter((page) => /^\/people\/[^/]+\//.test(page.route)).length, resources: pages.filter((page) => /^\/resources\/[^/]+\//.test(page.route)).length, publications: pubs.length, teacherSelected: teacher, internalReferences, uniqueDownloadUrls: downloads.size, uniqueR2ImageUrls: images.size, failureCount: failures.length }, failures, observations, pages, publications: pubs, downloads: [...downloads.values()], images: [...images.values()], production };
+writeFileSync(resolve(root, output), JSON.stringify(result, null, 2) + "\n", "utf8");
+console.log(JSON.stringify(result.summary));
+console.log(JSON.stringify(failures));
+if (failures.length) process.exitCode = 1;

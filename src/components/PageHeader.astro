@@ -1,0 +1,29 @@
+---
+interface Props {
+  eyebrow?: string;
+  title: string;
+  lead?: string;
+  compact?: boolean;
+  anchorId?: string;
+}
+const { eyebrow, title, lead, compact = false, anchorId } = Astro.props;
+---
+
+<header class="bg-gradient-to-b from-primary-50 to-white">
+  <div class:list={["container-page", compact ? "pt-5 pb-3.5 sm:pt-7" : "py-12 sm:py-16"]}>
+    <slot name="before-eyebrow" />
+    {
+      eyebrow && (
+        <p class="text-sm font-semibold tracking-wide text-accent-600 uppercase">
+          {eyebrow}
+        </p>
+      )
+    }
+    <div
+      class:list={["h-0.5 w-12 rounded-full bg-accent-500", eyebrow ? "mt-4" : ""]}
+    />
+    <h1 id={anchorId} tabindex={anchorId ? -1 : undefined} class="mt-4 text-4xl font-semibold text-slate-900 sm:text-5xl">{title}</h1>
+    {lead && <p class="mt-5 max-w-2xl text-lg text-slate-600">{lead}</p>}
+    <slot />
+  </div>
+</header>

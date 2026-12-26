@@ -1,0 +1,27 @@
+---
+{
+  "title": "Website Guide",
+  "description": "网站说明：页面导航、资料使用与内容维护。",
+  "section": "guide",
+  "order": 1,
+  "downloads": []
+}
+---
+
+## 这个网站用来做什么
+
+Li Lab of Seismology 网站集中展示课题组成员、研究方向、论文成果和科研资源。延续原信息中枢的用途：让资料容易查找，让刚接触科研的同学有可参考的入门材料，也让组内已有的经验能够继续积累和分享。
+
+## 页面导航
+
+- **[Home](/)**：实验室介绍、研究流程与近期内容。
+- **[People](/people/)**：老师、在读学生和毕业成员。
+- **[Research](/research/)**：研究主题、方法与相关成果。
+- **[Publications](/publications/)**：论文列表，可按研究主题或作者类别筛选，并通过 DOI、Scholar 查看原文信息。
+- **[Life & News](/lab-life/)**：组内合影、活动与新闻。
+- **[Resources](/resources/)**：推荐阅读、常用网站与程序、文献和会议笔记、期刊清单。
+- **[Contact](/contact/)**：实验室联系方式与位置。
+
+## 内容与维护
+
+组会安排、汇报材料和记录请前往 [Wolai 信息中枢](https://www.wolai.com/h46ThJwzDNpxTSH1EuEMRC) 查看。该信息中枢由[邝晔旸](/people/yeyang-kuang/)师兄创建，后续由[翟英杰](/people/yingjie-zhai/)和[陈柏儒](/people/boru-chen/)师兄维护。网站中的学习资料等内容由老师和同学们提供。新网站由[郑淳元](/people/chunyuan-zheng/)建设并维护。如有使用上的问题或建议，欢迎随时提出。

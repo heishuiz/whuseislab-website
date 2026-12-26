@@ -1,0 +1,163 @@
+---
+import { Image } from "astro:assets";
+import { getEntry } from "astro:content";
+import BaseLayout from "../components/BaseLayout.astro";
+import { site } from "../data/site";
+import { getPublications } from "../lib/content";
+import PubList from "../components/PubList.astro";
+import PipelineHero from "../components/PipelineHero.astro";
+import labPhoto from "../assets/gallery/graduation-2024-06.webp";
+import { photoTransform } from "../lib/gallery";
+
+const pubs = await getPublications();
+const recent = pubs.slice(0, 5);
+const graduationPhoto = await getEntry("gallery", "graduation-2024-06");
+const photoRotation = graduationPhoto?.data.rotation ?? 0;
+const photoStyle = photoTransform(photoRotation, graduationPhoto?.data.cropRight ?? 0);
+
+const themes = [
+  {
+    title: "Earth structure & tectonics",
+    href: "/research#structure-tectonics",
+    body: "Imaging the crust and mantle to understand continental deformation, plate interactions, and magmatism.",
+  },
+  {
+    title: "Ambient noise & temporal changes",
+    href: "/research#ambient-noise",
+    body: "Using seismic interferometry to study attenuation, stress sensitivity, and subsurface changes.",
+  },
+  {
+    title: "Earthquakes & fault systems",
+    href: "/research#earthquakes",
+    body: "Investigating how fault geometry and deep structure influence earthquakes and aftershocks.",
+  },
+  {
+    title: "Inversion & machine learning",
+    href: "/research#joint-inversion",
+    body: "Combining receiver functions, surface waves, gravity, and learning-based methods for geophysical imaging.",
+  },
+];
+---
+
+<BaseLayout>
+  <!-- Hero -->
+  <section class="bg-gradient-to-b from-primary-50 to-white">
+    <div class="container-page py-16 sm:py-20">
+      <div class="mx-auto max-w-3xl text-center">
+        <p class="text-sm font-semibold tracking-wide text-accent-600 uppercase">
+          {site.institution} · {site.university}
+        </p>
+        <h1
+          class="mt-6 text-4xl leading-tight font-semibold text-slate-900 sm:mt-8 sm:text-5xl"
+        >
+          {site.name}
+        </h1>
+        <p class="mx-auto mt-6 max-w-2xl text-lg text-slate-600">{site.description}</p>
+        <div class="mt-8 flex flex-wrap justify-center gap-3">
+          <a
+            href="/research"
+            class="rounded-md bg-primary-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-800"
+            >Explore our research</a
+          >
+          <a
+            href="/people"
+            class="rounded-md border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+            >Meet the team</a
+          >
+        </div>
+      </div>
+      <PipelineHero class="mt-12 border-t border-slate-200 pt-9" />
+    </div>
+  </section>
+
+  <!-- Research themes -->
+  <section class="border-t border-slate-200 bg-slate-50">
+    <div class="container-page py-16">
+      <div class="mb-3 h-0.5 w-10 rounded-full bg-accent-500"></div>
+      <h2 class="mb-8 font-serif text-2xl text-slate-900">Research areas</h2>
+      <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        {
+          themes.map((t) => (
+            <a
+              href={t.href}
+              class="lift-card group rounded-xl border border-slate-200 bg-white p-6 hover:border-primary-300 hover:bg-primary-50/40"
+            >
+              <h3 class="font-serif text-xl text-slate-900 group-hover:text-primary-700">
+                {t.title}
+              </h3>
+              <p class="mt-2 text-sm text-slate-600">{t.body}</p>
+            </a>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- Recent featured publications -->
+  {
+    recent.length > 0 && (
+      <section class="border-t border-slate-200 bg-white">
+        <div class="container-page py-16">
+          <div class="mb-6 flex items-end justify-between gap-4">
+            <div>
+              <div class="mb-3 h-0.5 w-10 rounded-full bg-accent-500" />
+              <h2 class="font-serif text-2xl text-slate-900">Recent work</h2>
+            </div>
+            <a
+              href="/publications"
+              class="group inline-flex shrink-0 items-center gap-1 text-sm font-medium text-primary-700 transition-colors hover:text-accent-600"
+            >
+              All publications
+              <span
+                class="transition-transform group-hover:translate-x-0.5"
+                aria-hidden="true"
+              >
+                &rarr;
+              </span>
+            </a>
+          </div>
+          <PubList pubs={recent} />
+        </div>
+      </section>
+    )
+  }
+
+  <!-- Life in the lab -->
+  <section class="border-t border-slate-200 bg-slate-50">
+    <div class="container-page py-16">
+      <div class="grid items-center gap-10 lg:grid-cols-2">
+        <div>
+          <div class="mb-3 h-0.5 w-10 rounded-full bg-accent-500"></div>
+          <h2 class="font-serif text-2xl text-slate-900">Life &amp; News</h2>
+          <p class="mt-4 max-w-prose text-slate-600">
+            Celebrating the graduation of our first cohort of graduate students
+            with Prof. Li in June 2024. Explore more moments from life in the lab.
+          </p>
+          <a
+            href="/lab-life"
+            class="group mt-6 inline-flex items-center gap-1 text-sm font-medium text-primary-700 transition-colors hover:text-accent-600"
+          >
+            Explore Life &amp; News
+            <span
+              class="transition-transform group-hover:translate-x-0.5"
+              aria-hidden="true">&rarr;</span
+            >
+          </a>
+        </div>
+        <a
+          href="/lab-life"
+          class="group block overflow-hidden rounded-2xl border border-slate-200 shadow-sm"
+        >
+          <Image
+            src={labPhoto}
+            alt="Graduation group photo with Prof. Li's first cohort of graduate students, June 2024"
+            widths={[600, 1000]}
+            sizes="(min-width: 1024px) 45vw, 90vw"
+            class="h-auto w-full transition duration-500 ease-out group-hover:opacity-95"
+            style={photoStyle ? `transform: ${photoStyle}` : undefined}
+          />
+        </a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
